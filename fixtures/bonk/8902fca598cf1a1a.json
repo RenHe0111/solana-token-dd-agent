@@ -1,0 +1,50 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "solana_DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+        "type": "token",
+        "attributes": {
+          "address": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+          "name": "Bonk",
+          "symbol": "Bonk",
+          "decimals": 5,
+          "image_url": "https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587",
+          "coingecko_coin_id": "bonk",
+          "total_supply": "8799426380196749494.0",
+          "normalized_total_supply": "87994263801967.5",
+          "price_usd": "0.000002053520101",
+          "fdv_usd": "180697989.511343",
+          "total_reserve_in_usd": "1334434.17280259075753300037837727468185675620864833264064222158768546667951603591566088398640539766736102256677688529329245849396059648534626828",
+          "volume_usd": {
+            "h24": "1358692.29466896"
+          },
+          "market_cap_usd": "180697989.521759"
+        },
+        "relationships": {
+          "top_pools": {
+            "data": [
+              {
+                "id": "solana_31p1hptjhFo6ZD8oBqkfutNXQKGGPyi7YcEAfsyKW777",
+                "type": "pool"
+              },
+              {
+                "id": "solana_5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9",
+                "type": "pool"
+              },
+              {
+                "id": "solana_5Dp922oSaj9rdLHTxZzq1B7QV7KmwY7U7K1JNCRhc45J",
+                "type": "pool"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
