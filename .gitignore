@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.keypair.json
+*-keypair.json
+id.json
+receipts/
+dist/
+coverage/
+.DS_Store
+fixtures/live-*/

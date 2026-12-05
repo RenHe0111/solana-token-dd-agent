@@ -1,0 +1,42 @@
+{
+  "name": "solana-token-dd-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Vercel AI SDK agent that writes a grounded due-diligence memo for any Solana token from CoinGecko API data and Solana on-chain reads. Every figure is cited.",
+  "type": "module",
+  "scripts": {
+    "dd": "tsx src/cli/dd.ts",
+    "record": "tsx src/cli/dd.ts --record",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check-secrets": "tsx src/cli/check-secrets.ts"
+  },
+  "author": "Ren He <renhe.dev@gmail.com>",
+  "license": "MIT",
+  "dependencies": {
+    "@ai-sdk/openai": "^4.0.126",
+    "ai": "^7.0.186",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "keywords": [
+    "coingecko",
+    "solana",
+    "vercel-ai-sdk",
+    "agent",
+    "due-diligence"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RenHe0111/solana-token-dd-agent.git"
+  },
+  "homepage": "https://github.com/RenHe0111/solana-token-dd-agent#readme"
+}
