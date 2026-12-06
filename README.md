@@ -66,6 +66,10 @@ Flags: `--offline` (replay `fixtures/<query>`), `--record <dir>` (live run that 
 | `GET /onchain/networks/solana/tokens/{address}` | Price, market cap, FDV, 24h DEX volume, liquidity in tracked pools |
 | `GET /onchain/networks/solana/tokens/{address}/pools` | Top pools by reserve, DEX, pool age |
 | `GET /onchain/networks/solana/tokens/{address}/info` | Holder count and distribution (top 10 / 11-20 / 21-40), authorities as CoinGecko reports them, honeypot check, trust score |
+| `GET /onchain/networks/solana/tokens/{address}/top_holders` | Named top holders (address, amount, share) — **Analyst plan or above**; the keyless API answers 401, recorded as a gap |
+| `GET /onchain/networks/solana/tokens/{address}/holders_chart?days=30` | Holder count trend, 30 daily points — **Analyst plan or above**; same 401-as-gap behaviour |
+| `GET /onchain/networks/solana/pools/{pool_address}/ohlcv/day?aggregate=1&limit=14` | 14 daily candles for the top pool (GeckoTerminal returns newest-first; the agent sorts oldest-first before comparing closes) |
+| `GET /onchain/networks/solana/pools/{pool_address}/trades` | Last 300 trades in 24h for the top pool: buy/sell counts and volumes, largest trade |
 
 Flags derived from this data: top-10 holders over 50%, liquidity under $100,000, 24h volume over 5x liquidity, a top pool under 30 days old, honeypot. Thresholds live in `src/config.ts`.
 
@@ -83,7 +87,7 @@ The agent reads the chain directly over Solana JSON-RPC, so the security section
 ```
 src/cli/dd.ts        CLI: live / --offline / --record
 src/agent.ts         Vercel AI SDK agent + grounding gate + fallback
-src/tools.ts         AI SDK tools: resolveToken, marketData, priceHistory, pools, holders, onchainSecurity, comparables
+src/tools.ts         AI SDK tools: resolveToken, marketData, priceHistory, pools, holders, topHolders, holderTrend, poolFlow, onchainSecurity, comparables
 src/collect.ts       the research steps; each adds facts, flags and gaps
 src/sources.ts       CoinGecko client and Solana RPC client (key only in headers)
 src/facts.ts         FactSheet: facts must cite sources
