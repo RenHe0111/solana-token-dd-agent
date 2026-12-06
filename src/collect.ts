@@ -204,6 +204,159 @@ export async function stepHolders(ctx: Ctx, t: Token) {
   }
 }
 
+/* ------------------------------------------- Dec 6: Analyst-plan data */
+
+const shortAddr = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
+
+/** top_holders answers in more than one shape across API versions; take whichever is present. */
+export function normalizeTopHolders(body: any): { address: string; label: string | null; amount: number | null; share: number | null; valueUsd: number | null }[] {
+  const d = body?.data;
+  const raw: any[] = Array.isArray(d?.attributes?.holders) ? d.attributes.holders : Array.isArray(d) ? d : [];
+  return raw
+    .map((h: any) => {
+      const a = h?.attributes ?? h ?? {};
+      return {
+        address: String(a.address ?? a.wallet_address ?? a.holder_address ?? ""),
+        label: typeof a.label === "string" && a.label ? a.label : null,
+        amount: num(a.amount ?? a.balance ?? a.amount_owned),
+        share: num(a.percentage ?? a.percentage_of_total_supply ?? a.share),
+        valueUsd: num(a.value ?? a.value_in_usd ?? a.usd_value),
+      };
+    })
+    .filter((h) => h.address)
+    .sort((x, y) => (y.share ?? 0) - (x.share ?? 0));
+}
+
+export async function stepTopHolders(ctx: Ctx, t: Token) {
+  const sh = ctx.sheet;
+  try {
+    const g = await once(ctx, `top:${t.mint}`, () => ctx.cg.onchainTopHolders(t.mint, 10));
+    const s = src(ctx, g);
+    const holders = normalizeTopHolders(g.body);
+    if (!holders.length) return sh.gap("Named top holders: endpoint returned no holders");
+    for (const [i, h] of holders.slice(0, 5).entries()) {
+      const parts = [h.share !== null ? pct(h.share) : null, h.amount !== null ? `${count(h.amount)} tokens` : null, h.valueUsd !== null ? usd(h.valueUsd) : null].filter(Boolean);
+      const f = sh.add({ topic: "holders", label: `Top holder #${i + 1}`, value: `${shortAddr(h.address)}${h.label ? ` (${h.label})` : ""}: ${parts.join(", ") || "share not reported"}`, raw: h.share ?? undefined, sources: [s], note: h.address });
+      if (i === 0 && h.share !== null && h.share > THRESHOLDS.topHolderPct)
+        sh.flag("amber", `Largest single holder owns over ${THRESHOLDS.topHolderPct}%`, [f]);
+    }
+    const top5 = holders.slice(0, 5).reduce((a, h) => a + (h.share ?? 0), 0);
+    if (holders.slice(0, 5).every((h) => h.share !== null))
+      sh.add({ topic: "holders", label: "Top 5 named holders' combined share", value: pct(top5), raw: top5, sources: [s], note: "computed from named top holders" });
+  } catch (e) {
+    sh.gap(`Named top holders (CoinGecko top_holders, Analyst plan): ${errMsg(e)}`);
+  }
+}
+
+export async function stepHolderTrend(ctx: Ctx, t: Token) {
+  const sh = ctx.sheet;
+  try {
+    const g = await once(ctx, `hc:${t.mint}`, () => ctx.cg.onchainHoldersChart(t.mint, 30));
+    const s = src(ctx, g);
+    // The API answers [timestamp, count] pairs; timestamps are ISO strings in the
+    // live response (the docs example uses them), numbers in some fixtures.
+    const toMs = (v: unknown): number | null => {
+      if (typeof v === "number" && Number.isFinite(v)) return v < 1e12 ? v * 1000 : v;
+      if (typeof v === "string") {
+        const ms = Date.parse(v);
+        return Number.isFinite(ms) ? ms : null;
+      }
+      return null;
+    };
+    const list: [number, number][] = (g.body?.data?.attributes?.token_holders_list ?? [])
+      .map((p: any) => (Array.isArray(p) ? [toMs(p[0]), num(p[1])] : [null, null]))
+      .filter((p: any): p is [number, number] => p[0] !== null && p[1] !== null);
+    if (list.length < 2) return sh.gap("Holder trend: holders_chart returned fewer than 2 points");
+    const [first, last] = [list[0]!, list[list.length - 1]!];
+    const f0 = sh.add({ topic: "holders", label: "Holder count, 30d ago (chart)", value: count(first[1]), raw: first[1], sources: [s], note: `chart point ${new Date(first[0]).toISOString().slice(0, 10)}` });
+    const f1 = sh.add({ topic: "holders", label: "Holder count, latest (chart)", value: count(last[1]), raw: last[1], sources: [s], note: `chart point ${new Date(last[0]).toISOString().slice(0, 10)}` });
+    if (first[1] > 0) {
+      const change = ((last[1] - first[1]) / first[1]) * 100;
+      const f = sh.add({ topic: "holders", label: "30d holder change", value: signedPct(change), raw: change, sources: [s], note: `computed from ${list.length} chart points` });
+      if (change < -THRESHOLDS.holderDropPct) sh.flag("amber", `Holder count fell over ${THRESHOLDS.holderDropPct}% in 30 days`, [f0, f1, f]);
+    }
+  } catch (e) {
+    sh.gap(`Holder trend (CoinGecko holders_chart, Analyst plan): ${errMsg(e)}`);
+  }
+}
+
+/** Largest-reserve pool for the token, from the already-cached pools call. */
+async function topPoolAddress(ctx: Ctx, t: Token): Promise<{ address: string; name: string } | null> {
+  const g = await once(ctx, `pools:${t.mint}`, () => ctx.cg.onchainPools(t.mint));
+  const pools: any[] = g.body?.data ?? [];
+  const ranked = pools
+    .map((p) => ({ address: String(p.attributes?.address ?? ""), name: String(p.attributes?.name ?? "?"), reserve: num(p.attributes?.reserve_in_usd) ?? 0 }))
+    .filter((p) => p.address)
+    .sort((x, y) => y.reserve - x.reserve);
+  return ranked[0] ?? null;
+}
+
+const sig = (n: number) => {
+  if (!Number.isFinite(n)) return "?";
+  const s = Number(n.toPrecision(6)).toString();
+  return s;
+};
+
+export async function stepPoolFlow(ctx: Ctx, t: Token) {
+  const sh = ctx.sheet;
+  let pool: { address: string; name: string } | null = null;
+  try {
+    pool = await topPoolAddress(ctx, t);
+  } catch (e) {
+    return sh.gap(`Top-pool flow: could not list pools: ${errMsg(e)}`);
+  }
+  if (!pool) return sh.gap("Top-pool flow: no pool with an address listed for this token");
+  try {
+    const g = await once(ctx, `ohlcv:${pool.address}`, () => ctx.cg.onchainPoolOhlcv(pool.address, 14));
+    const s = src(ctx, g);
+    const candles: number[][] = (g.body?.data?.attributes?.ohlcv_list ?? []).filter((c: any) => Array.isArray(c) && c.length >= 6 && c.every((x: any) => Number.isFinite(x)));
+    if (candles.length >= 2) {
+      // GeckoTerminal returns candles newest-first; sort oldest-first before comparing closes.
+      const sorted = [...candles].sort((a, b) => a[0]! - b[0]!);
+      const closes = sorted.map((c) => c[4]!);
+      const highs = sorted.map((c) => c[2]!);
+      const lows = sorted.map((c) => c[3]!);
+      sh.add({ topic: "liquidity", label: "Top pool 14d high (pool price)", value: sig(Math.max(...highs)), raw: Math.max(...highs), sources: [s], note: `${pool.name}, ${candles.length} daily candles` });
+      sh.add({ topic: "liquidity", label: "Top pool 14d low (pool price)", value: sig(Math.min(...lows)), raw: Math.min(...lows), sources: [s], note: `${pool.name}, ${candles.length} daily candles` });
+      const change = ((closes[closes.length - 1]! - closes[0]!) / closes[0]!) * 100;
+      sh.add({ topic: "liquidity", label: "Top pool 14d price change", value: signedPct(change), raw: change, sources: [s], note: `first close ${sig(closes[0]!)} to last close ${sig(closes[closes.length - 1]!)}` });
+    } else {
+      sh.gap("Top-pool OHLCV: fewer than 2 daily candles returned");
+    }
+  } catch (e) {
+    sh.gap(`Top-pool OHLCV (CoinGecko pool ohlcv): ${errMsg(e)}`);
+  }
+  try {
+    const g = await once(ctx, `trades:${pool.address}`, () => ctx.cg.onchainPoolTrades(pool.address));
+    const s = src(ctx, g);
+    const trades: any[] = (g.body?.data ?? []).map((d: any) => d?.attributes ?? d ?? {});
+    if (!trades.length) return sh.gap("Top-pool trades: no trades returned for the last 24h");
+    let buys = 0;
+    let sells = 0;
+    let buyVol = 0;
+    let sellVol = 0;
+    let largest: { vol: number; kind: string; tx: string } | null = null;
+    for (const tr of trades) {
+      const vol = num(tr.volume_in_usd) ?? 0;
+      if (tr.kind === "buy") {
+        buys++;
+        buyVol += vol;
+      } else if (tr.kind === "sell") {
+        sells++;
+        sellVol += vol;
+      }
+      if (vol > 0 && (!largest || vol > largest.vol)) largest = { vol, kind: String(tr.kind ?? "?"), tx: String(tr.tx_hash ?? "") };
+    }
+    sh.add({ topic: "liquidity", label: "Top pool trades (last 24h)", value: `${count(trades.length)} trades: ${count(buys)} buys, ${count(sells)} sells`, raw: trades.length, sources: [s], note: `${pool.name}; endpoint returns at most the last 300 trades` });
+    const ratioF = sh.add({ topic: "liquidity", label: "Buy vs sell volume (24h)", value: `${usd(buyVol)} buys vs ${usd(sellVol)} sells`, raw: buyVol > 0 ? sellVol / buyVol : sellVol > 0 ? Infinity : 0, sources: [s], note: "computed from returned trades" });
+    if (buyVol > 0 && sellVol / buyVol > THRESHOLDS.sellBuyRatio)
+      sh.flag("amber", `Selling dominates recent flow in the top pool: sell volume over ${THRESHOLDS.sellBuyRatio}x buy volume`, [ratioF]);
+    if (largest) sh.add({ topic: "liquidity", label: "Largest single trade (24h)", value: `${usd(largest.vol)} ${largest.kind}${largest.tx ? ` (tx ${shortAddr(largest.tx)})` : ""}`, raw: largest.vol, sources: [s] });
+  } catch (e) {
+    sh.gap(`Top-pool trades (CoinGecko pool trades): ${errMsg(e)}`);
+  }
+}
+
 export async function stepSecurity(ctx: Ctx, t: Token) {
   const sh = ctx.sheet;
   let supplyUi: number | null = null;
@@ -309,6 +462,9 @@ export async function collectAll(ctx: Ctx, input: string): Promise<Token> {
     ["history", stepHistory],
     ["liquidity", stepLiquidity],
     ["holders", stepHolders],
+    ["topHolders", stepTopHolders],
+    ["holderTrend", stepHolderTrend],
+    ["poolFlow", stepPoolFlow],
     ["security", stepSecurity],
     ["comparables", stepComparables],
   ];

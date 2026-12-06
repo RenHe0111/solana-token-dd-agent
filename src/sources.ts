@@ -91,6 +91,42 @@ export class CoinGecko {
       `https://www.geckoterminal.com/solana/tokens/${mint}`,
     );
   }
+  /** Named top holders. Analyst plan or above: the keyless public API answers 401. */
+  onchainTopHolders(mint: string, holders = 10) {
+    return this.get(
+      "onchain",
+      `/networks/${SOLANA_NETWORK_ID}/tokens/${mint}/top_holders?holders=${holders}`,
+      "GET /onchain/networks/solana/tokens/{address}/top_holders",
+      `https://www.geckoterminal.com/solana/tokens/${mint}`,
+    );
+  }
+  /** Historical holder count. Analyst plan or above: the keyless public API answers 401. */
+  onchainHoldersChart(mint: string, days: 7 | 30 | "max" = 30) {
+    return this.get(
+      "onchain",
+      `/networks/${SOLANA_NETWORK_ID}/tokens/${mint}/holders_chart?days=${days}`,
+      "GET /onchain/networks/solana/tokens/{address}/holders_chart",
+      `https://www.geckoterminal.com/solana/tokens/${mint}`,
+    );
+  }
+  /** Daily OHLCV candles for one pool (keyless public API also serves this). */
+  onchainPoolOhlcv(poolAddress: string, limit = 14) {
+    return this.get(
+      "onchain",
+      `/networks/${SOLANA_NETWORK_ID}/pools/${poolAddress}/ohlcv/day?aggregate=1&limit=${limit}`,
+      "GET /onchain/networks/solana/pools/{pool_address}/ohlcv/day",
+      `https://www.geckoterminal.com/solana/pools/${poolAddress}`,
+    );
+  }
+  /** Last 300 trades in 24h for one pool (keyless public API also serves this). */
+  onchainPoolTrades(poolAddress: string) {
+    return this.get(
+      "onchain",
+      `/networks/${SOLANA_NETWORK_ID}/pools/${poolAddress}/trades`,
+      "GET /onchain/networks/solana/pools/{pool_address}/trades",
+      `https://www.geckoterminal.com/solana/pools/${poolAddress}`,
+    );
+  }
 }
 
 /* ------------------------------------------------------------------ Solana */

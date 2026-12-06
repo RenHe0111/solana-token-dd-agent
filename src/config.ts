@@ -65,6 +65,12 @@ export function solanaRpcUrl(env: NodeJS.ProcessEnv = process.env): string {
 /** Thresholds behind the risk flags. Kept in one place so the memo can quote them. */
 export const THRESHOLDS = {
   top10HolderPct: 50,
+  /** A single named holder above this share is a concentration caution. */
+  topHolderPct: 20,
+  /** Holder-count fall over 30 days that earns a caution. */
+  holderDropPct: 10,
+  /** Sell volume over buy volume in the top pool's recent trades that earns a caution. */
+  sellBuyRatio: 2,
   minLiquidityUsd: 100_000,
   youngPoolDays: 30,
   volumeToLiquidity: 5,

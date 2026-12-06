@@ -9,6 +9,9 @@ import {
   stepLiquidity,
   stepMarket,
   stepSecurity,
+  stepTopHolders,
+  stepHolderTrend,
+  stepPoolFlow,
   type Ctx,
   type Token,
 } from "./collect.js";
@@ -73,6 +76,9 @@ export function createDdTools(ctx: Ctx) {
     priceHistory: step("history", "CoinGecko coin data: rank, 7d/30d/1y change, all-time high, and 30 days of daily prices.", stepHistory),
     pools: step("liquidity", "CoinGecko on-chain pools for the token: top pools by reserve, DEX, creation date.", stepLiquidity),
     holders: step("holders", "CoinGecko on-chain token info: holder count, top-10 share, authorities as CoinGecko reports them, trust score.", stepHolders),
+    topHolders: step("topHolders", "CoinGecko on-chain top holders (Analyst plan): the 5 largest named holder addresses and their shares.", stepTopHolders),
+    holderTrend: step("holderTrend", "CoinGecko on-chain holder-count chart (Analyst plan): holder count change over 30 days.", stepHolderTrend),
+    poolFlow: step("poolFlow", "Top pool 14-day daily OHLCV and the last 24h trades (up to 300): buy vs sell counts and volume, largest trade.", stepPoolFlow),
     onchainSecurity: step(
       "security",
       "Solana RPC reads of the mint account (supply, mint and freeze authority, Token-2022 extensions) and the largest token accounts. Call after holders so the two can be cross-checked.",
