@@ -34,7 +34,7 @@ describe("due-diligence agent (mock model, recorded data)", () => {
     expect(out.text).toContain("Data provided by CoinGecko");
     expect(out.steps).toBe(3);
     const tools = (m.doGenerateCalls[0] as { tools?: { name: string }[] }).tools ?? [];
-    expect(tools.map((t) => t.name).sort()).toEqual(["comparables", "holders", "marketData", "onchainSecurity", "pools", "priceHistory", "resolveToken"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["comparables", "holderTrend", "holders", "marketData", "onchainSecurity", "poolFlow", "pools", "priceHistory", "resolveToken", "topHolders"]);
   });
 
   it("rejects a memo with an invented number and prints the template memo instead", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectAll } from "../src/collect.js";
+import { collectAll, stepHolderTrend, stepTopHolders } from "../src/collect.js";
 import { usd } from "../src/facts.js";
 import type { Fetcher } from "../src/http.js";
 import { templateMemo } from "../src/memo.js";
@@ -65,6 +65,58 @@ describe("offline replay of a live BONK run (mint input)", () => {
   });
 });
 
+/* --------------------------------- live Analyst shapes (JUP, 2026-12-06) */
+
+describe("Analyst endpoints against their real response shapes", () => {
+  it("parses live top_holders and holders_chart (ISO timestamps, string numbers)", async () => {
+    const fetcher: Fetcher = async (req) => {
+      if (req.url.includes("/top_holders"))
+        return {
+          status: 200,
+          body: {
+            data: {
+              id: "solana_JUP",
+              type: "top_holder",
+              attributes: {
+                last_updated_at: "2026-12-06T01:51:42.107Z",
+                holders: [
+                  { rank: 1, address: "EXJHiMkj6NRFDfhWBMKccHNwdSpCT7tdvQeRf87yHm6T", label: null, amount: "1700000000.10888", percentage: "24.776", value: "326949835.46" },
+                  { rank: 2, address: "61aq585V8cR2sZBeawJFt2NPqmN7zDi1sws4KLs5xHXV", label: null, amount: "1682700001.58308", percentage: "24.5238", value: "323622640.36" },
+                ],
+              },
+            },
+          },
+        };
+      if (req.url.includes("/holders_chart"))
+        return {
+          status: 200,
+          body: {
+            data: {
+              id: "6f9c3eaf",
+              type: "token_holders_snapshot",
+              attributes: { token_holders_list: [["2026-11-06T00:00:00.000Z", 829622], ["2026-12-06T00:00:00.000Z", 825107]] },
+            },
+          },
+        };
+      throw new Error(`unexpected URL ${req.url}`);
+    };
+    const ctx = ctxFrom(fetcher);
+    const t = { input: "JUP", mint: JUP_MINT, coinId: "jupiter-exchange-solana", name: "Jupiter", symbol: "JUP" };
+    await stepTopHolders(ctx, t);
+    await stepHolderTrend(ctx, t);
+    expect(ctx.sheet.get("Top holder #1")!.value).toContain("24.78%");
+    expect(ctx.sheet.get("Top holder #1")!.value).toContain("1,700,000,000 tokens");
+    expect(ctx.sheet.get("Top 5 named holders' combined share")!.raw).toBeCloseTo(49.3, 1);
+    expect(ctx.sheet.flags.some((f) => f.text.startsWith("Largest single holder owns over 20%"))).toBe(true);
+    // Live timestamps are ISO strings, not epoch seconds: the chart note must be a real date, not "Invalid Date".
+    expect(ctx.sheet.get("Holder count, 30d ago (chart)")!.raw).toBe(829622);
+    expect(ctx.sheet.get("Holder count, latest (chart)")!.raw).toBe(825107);
+    expect(ctx.sheet.get("Holder count, 30d ago (chart)")!.note).toContain("2026-11-06");
+    expect(ctx.sheet.get("30d holder change")!.raw).toBeCloseTo(-0.54, 2);
+    expect(ctx.sheet.gaps).toEqual([]);
+  });
+});
+
 /* ------------------------------------------------- synthetic risky token */
 
 const RISKY = "RiskyMint1111111111111111111111111111111111";
@@ -102,7 +154,32 @@ function riskyFetcher(): Fetcher {
     if (u.endsWith(`/tokens/${RISKY}/info`))
       return { status: 200, body: { data: { attributes: { holders: { count: 120, distribution_percentage: { top_10: "91.5" } }, mint_authority: "no", freeze_authority: "yes", is_honeypot: "yes" } } } };
     if (u.includes(`/tokens/${RISKY}/pools`))
-      return { status: 200, body: { data: [{ attributes: { name: "RSK / SOL", reserve_in_usd: "5000", pool_created_at: "2026-12-01T00:00:00Z" }, relationships: { dex: { data: { id: "pumpswap" } } } }] } };
+      return { status: 200, body: { data: [{ attributes: { address: "PoolAddr11111111111111111111111111111111", name: "RSK / SOL", reserve_in_usd: "5000", pool_created_at: "2026-12-01T00:00:00Z" }, relationships: { dex: { data: { id: "pumpswap" } } } }] } };
+    if (u.includes(`/tokens/${RISKY}/top_holders`))
+      return {
+        status: 200,
+        body: { data: { attributes: { holders: [{ address: "Whale11111111111111111111111111111111111", amount: "850000", percentage: "85", value: "8500" }] } } },
+      };
+    if (u.includes(`/tokens/${RISKY}/holders_chart`))
+      return { status: 200, body: { data: { attributes: { token_holders_list: [[1764288000, 200], [1766879999, 120]] } } } };
+    if (u.includes("/ohlcv/day"))
+      return {
+        status: 200,
+        // Newest-first, as GeckoTerminal returns it: 0.009 is the latest close, 0.010 the oldest.
+        body: { data: { attributes: { ohlcv_list: [[1766872800, 0.012, 0.012, 0.008, 0.009, 150], [1766786400, 0.01, 0.013, 0.01, 0.012, 200], [1766700000, 0.01, 0.011, 0.009, 0.01, 100]] } } },
+      };
+    if (u.includes("/pools/PoolAddr11111111111111111111111111111111/trades"))
+      return {
+        status: 200,
+        body: {
+          data: [
+            { attributes: { block_timestamp: "2026-12-05T10:00:00Z", kind: "buy", volume_in_usd: "100", tx_hash: "txbuy1111111111111111111111111111111111" } },
+            { attributes: { block_timestamp: "2026-12-05T10:01:00Z", kind: "sell", volume_in_usd: "500", tx_hash: "txsell11111111111111111111111111111111" } },
+            { attributes: { block_timestamp: "2026-12-05T10:02:00Z", kind: "sell", volume_in_usd: "300", tx_hash: "txsell22222222222222222222222222222222" } },
+            { attributes: { block_timestamp: "2026-12-05T10:03:00Z", kind: "sell", volume_in_usd: "100", tx_hash: "txsell33333333333333333333333333333333" } },
+          ],
+        },
+      };
     return { status: 404, body: { error: "not found" } };
   };
 }
@@ -123,6 +200,18 @@ describe("synthetic risky token", () => {
     expect(ctx.sheet.get("Token program")!.value).toBe("Token-2022");
     // 850,000 of 1,000,000 supply in the top accounts.
     expect(ctx.sheet.get("Top 10 token accounts' share (on-chain)")!.value).toBe("85.00%");
+    // Dec 6 Analyst-plan steps: named top holder, holder trend, pool OHLCV and trades.
+    expect(ctx.sheet.get("Top holder #1")!.value).toContain("85.00%");
+    expect(ctx.sheet.get("Top 5 named holders' combined share")!.value).toBe("85.00%");
+    expect(texts.some((t) => t.startsWith("amber:Largest single holder owns over 20%"))).toBe(true);
+    expect(ctx.sheet.get("Holder count, 30d ago (chart)")!.raw).toBe(200);
+    expect(ctx.sheet.get("Holder count, latest (chart)")!.raw).toBe(120);
+    expect(ctx.sheet.get("30d holder change")!.raw).toBe(-40);
+    expect(texts.some((t) => t.startsWith("amber:Holder count fell over 10%"))).toBe(true);
+    expect(ctx.sheet.get("Top pool 14d price change")!.raw).toBeCloseTo(-10, 10);
+    expect(ctx.sheet.get("Top pool trades (last 24h)")!.value).toBe("4 trades: 1 buys, 3 sells");
+    expect(ctx.sheet.get("Largest single trade (24h)")!.value).toContain("$500.00 sell");
+    expect(texts.some((t) => t.startsWith("amber:Selling dominates recent flow"))).toBe(true);
     // Not a CoinGecko coin: history and comparables are gaps, not guesses.
     expect(ctx.sheet.gaps.some((g) => g.startsWith("Price history"))).toBe(true);
     expect(ctx.sheet.gaps.some((g) => g.startsWith("Comparables"))).toBe(true);
