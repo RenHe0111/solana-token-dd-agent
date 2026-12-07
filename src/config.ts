@@ -20,6 +20,23 @@ export const DEFAULT_SOLANA_RPC = "https://api.mainnet-beta.solana.com";
 export const SOLSCAN_TOKEN = "https://solscan.io/token/";
 export const SPL_TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 export const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+export const SYSTEM_PROGRAM = "11111111111111111111111111111111";
+
+/**
+ * Known programs, for naming a vault in the memo only — the vault/wallet decision
+ * never uses this list (it uses the executable / program-owned checks instead).
+ * Verified 2026-12-08: Raydium AMM v4 in docs.raydium.io/reference/program-addresses;
+ * Raydium CLMM/CPMM, Meteora DLMM and Orca Whirlpool in the projects' published
+ * program lists; Jupiter Lock in docs.meteora.ag (DBC SDK reference) and jup-ag/lock-sdk.
+ */
+export const KNOWN_PROGRAMS: Record<string, string> = {
+  "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8": "Raydium AMM v4",
+  CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK: "Raydium CLMM",
+  CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C: "Raydium CPMM",
+  LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo: "Meteora DLMM",
+  whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc: "Orca Whirlpool",
+  LocpQgucEQHbqNABEYvBvwoxCPsSbG91A1QaQhQQqjn: "Jupiter Lock",
+};
 
 /**
  * Pick the CoinGecko base URLs and key header.

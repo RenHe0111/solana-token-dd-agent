@@ -1,4 +1,4 @@
-import { THRESHOLDS, SPL_TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from "./config.js";
+import { THRESHOLDS, KNOWN_PROGRAMS, SPL_TOKEN_PROGRAM, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM } from "./config.js";
 import { FactSheet, count, num, pct, signedPct, usd, type Fact } from "./facts.js";
 import { CoinGecko, SolanaRpc, isSolanaAddress, type Got } from "./sources.js";
 
@@ -227,6 +227,83 @@ export function normalizeTopHolders(body: any): { address: string; label: string
     .sort((x, y) => (y.share ?? 0) - (x.share ?? 0));
 }
 
+export type HolderKind = "wallet" | "vault" | "unknown";
+
+export interface ClassifiedHolder {
+  address: string;
+  kind: HolderKind;
+  /** Token-account authority, when the holder address is a token account. */
+  owner: string | null;
+  /** Name of a known program behind a vault, when identified (label only). */
+  program: string | null;
+}
+
+export interface HolderClassification {
+  kinds: Map<string, ClassifiedHolder>;
+  /** Sources of the RPC reads, for citing the wallet-only figures. */
+  sources: string[];
+}
+
+/**
+ * Tell pool vaults apart from real wallets among named top holders.
+ *
+ * CoinGecko's top-holder addresses are usually token accounts, but they can also be
+ * owner addresses directly (JUP's top holders are plain wallets). Two RPC reads:
+ *  1. the holder addresses themselves: a token account reveals its authority
+ *     (parsed.info.owner); a plain account is judged on its own owner/executable.
+ *  2. the authorities: an authority that is itself a program (executable), or an
+ *     account owned by any program other than the System Program (i.e. a PDA), is
+ *     a vault — pool vaults, lock escrows and multisigs all live behind a program.
+ * A plain wallet is a system-owned account. Anything unreadable is "unknown".
+ * The known-program names are labels only; the decision never uses them.
+ */
+export async function classifyHolders(ctx: Ctx, addresses: string[]): Promise<HolderClassification> {
+  const kinds = new Map<string, ClassifiedHolder>();
+  const sources: string[] = [];
+  if (!addresses.length) return { kinds, sources };
+  const classifyAccount = (address: string, acct: any): { kind: HolderKind; program: string | null } => {
+    if (!acct || typeof acct.owner !== "string") return { kind: "unknown", program: null };
+    if (acct.executable === true) return { kind: "vault", program: KNOWN_PROGRAMS[address] ?? null };
+    if (acct.owner === SYSTEM_PROGRAM) return { kind: "wallet", program: null };
+    return { kind: "vault", program: KNOWN_PROGRAMS[acct.owner] ?? null };
+  };
+  const g = await ctx.rpc.getMultipleAccounts(addresses, `${addresses.length} holder accounts`);
+  sources.push(src(ctx, g));
+  const infos: any[] = g.body?.value ?? [];
+  const owners: string[] = [];
+  const pending: { address: string; owner: string | null; direct: any }[] = [];
+  addresses.forEach((address, i) => {
+    const acct = infos[i];
+    const parsed = acct?.data?.parsed;
+    if (parsed?.type === "account" && typeof parsed.info?.owner === "string") {
+      owners.push(parsed.info.owner);
+      pending.push({ address, owner: parsed.info.owner, direct: null });
+    } else if (acct) {
+      pending.push({ address, owner: null, direct: acct });
+    } else {
+      kinds.set(address, { address, kind: "unknown", owner: null, program: null });
+    }
+  });
+  const ownerClass = new Map<string, { kind: HolderKind; program: string | null }>();
+  const uniqueOwners = [...new Set(owners)];
+  if (uniqueOwners.length) {
+    const og = await ctx.rpc.getMultipleAccounts(uniqueOwners, `${uniqueOwners.length} owner accounts`);
+    sources.push(src(ctx, og));
+    const oinfos: any[] = og.body?.value ?? [];
+    uniqueOwners.forEach((owner, i) => ownerClass.set(owner, classifyAccount(owner, oinfos[i])));
+  }
+  for (const p of pending) {
+    if (p.owner !== null) {
+      const c = ownerClass.get(p.owner) ?? { kind: "unknown", program: null };
+      kinds.set(p.address, { address: p.address, kind: c.kind, owner: p.owner, program: c.program });
+    } else {
+      const c = classifyAccount(p.address, p.direct);
+      kinds.set(p.address, { address: p.address, kind: c.kind, owner: null, program: c.program });
+    }
+  }
+  return { kinds, sources };
+}
+
 export async function stepTopHolders(ctx: Ctx, t: Token) {
   const sh = ctx.sheet;
   try {
@@ -234,15 +311,57 @@ export async function stepTopHolders(ctx: Ctx, t: Token) {
     const s = src(ctx, g);
     const holders = normalizeTopHolders(g.body);
     if (!holders.length) return sh.gap("Named top holders: endpoint returned no holders");
+    // Separate pool vaults from real wallets, so a vault's share is not read as a whale's.
+    let kinds = new Map<string, ClassifiedHolder>();
+    let rpcSources: string[] = [];
+    try {
+      const c = await classifyHolders(ctx, holders.slice(0, 10).map((h) => h.address));
+      kinds = c.kinds;
+      rpcSources = c.sources;
+    } catch (e) {
+      sh.gap(`Holder classification (Solana RPC getMultipleAccounts): ${errMsg(e)} — vaults not separated, raw shares only`);
+    }
+    const kindTag = (h: (typeof holders)[number]) => {
+      const k = kinds.get(h.address);
+      if (!k || k.kind === "unknown") return "";
+      return k.kind === "vault" ? ` (vault${k.program ? ` — ${k.program}` : ""})` : " (wallet)";
+    };
+    const topFacts: Fact[] = [];
     for (const [i, h] of holders.slice(0, 5).entries()) {
       const parts = [h.share !== null ? pct(h.share) : null, h.amount !== null ? `${count(h.amount)} tokens` : null, h.valueUsd !== null ? usd(h.valueUsd) : null].filter(Boolean);
-      const f = sh.add({ topic: "holders", label: `Top holder #${i + 1}`, value: `${shortAddr(h.address)}${h.label ? ` (${h.label})` : ""}: ${parts.join(", ") || "share not reported"}`, raw: h.share ?? undefined, sources: [s], note: h.address });
-      if (i === 0 && h.share !== null && h.share > THRESHOLDS.topHolderPct)
-        sh.flag("amber", `Largest single holder owns over ${THRESHOLDS.topHolderPct}%`, [f]);
+      const f = sh.add({ topic: "holders", label: `Top holder #${i + 1}`, value: `${shortAddr(h.address)}${h.label ? ` (${h.label})` : ""}${kindTag(h)}: ${parts.join(", ") || "share not reported"}`, raw: h.share ?? undefined, sources: [s], note: h.address });
+      topFacts.push(f);
     }
     const top5 = holders.slice(0, 5).reduce((a, h) => a + (h.share ?? 0), 0);
     if (holders.slice(0, 5).every((h) => h.share !== null))
       sh.add({ topic: "holders", label: "Top 5 named holders' combined share", value: pct(top5), raw: top5, sources: [s], note: "computed from named top holders" });
+    // Wallet-only view: vaults excluded, and the concentration flag only fires on wallets.
+    const wallets = holders.filter((h) => kinds.get(h.address)?.kind === "wallet");
+    if (rpcSources.length && wallets.length) {
+      const topWallets = wallets.slice(0, 5);
+      if (topWallets.every((h) => h.share !== null)) {
+        const wsum = topWallets.reduce((a, h) => a + (h.share ?? 0), 0);
+        const vaults = holders.filter((h) => kinds.get(h.address)?.kind === "vault").length;
+        sh.add({
+          topic: "holders",
+          label: "Top 5 wallets (excluding pool vaults) combined share",
+          value: pct(wsum),
+          raw: wsum,
+          sources: [s, ...rpcSources],
+          note: `computed from the ${topWallets.length} largest wallet holder(s) among the top 10; ${vaults} vault(s) excluded`,
+        });
+      }
+      const biggest = wallets.find((h) => h.share !== null && h.share > THRESHOLDS.topHolderPct);
+      if (biggest) {
+        const f = topFacts[holders.slice(0, 5).indexOf(biggest)] ?? topFacts[0]!;
+        sh.flag("amber", `Largest single wallet holds over ${THRESHOLDS.topHolderPct}%`, [f]);
+      }
+    } else if (!rpcSources.length) {
+      // Classification unavailable: keep the old raw-holder flag rather than saying nothing.
+      const first = holders[0]!;
+      if (first.share !== null && first.share > THRESHOLDS.topHolderPct)
+        sh.flag("amber", `Largest single holder owns over ${THRESHOLDS.topHolderPct}%`, [topFacts[0]!]);
+    }
   } catch (e) {
     sh.gap(`Named top holders (CoinGecko top_holders, Analyst plan): ${errMsg(e)}`);
   }

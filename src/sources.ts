@@ -138,7 +138,7 @@ export class SolanaRpc {
     this.url = url ?? solanaRpcUrl();
   }
 
-  private async call(method: string, params: unknown[], mint: string): Promise<Got> {
+  private async callRaw(method: string, params: unknown[], callLabel: string, viewUrl?: string): Promise<Got> {
     const body = JSON.stringify({ jsonrpc: "2.0", id: ++this.id, method, params });
     const res = await this.fetcher({ method: "POST", url: this.url, body });
     const b = res.body as { result?: { context?: { slot?: number } }; error?: { code: number; message: string } };
@@ -152,12 +152,16 @@ export class SolanaRpc {
       body: b.result,
       source: {
         provider: "Solana RPC",
-        call: `${method}(${mint})`,
+        call: callLabel,
         url: citeUrl,
-        viewUrl: SOLSCAN_TOKEN + mint,
+        viewUrl,
         slot: b.result.context?.slot,
       },
     };
+  }
+
+  private async call(method: string, params: unknown[], mint: string): Promise<Got> {
+    return this.callRaw(method, params, `${method}(${mint})`, SOLSCAN_TOKEN + mint);
   }
 
   /** Mint account, parsed: supply, decimals, mint authority, freeze authority, owner program. */
@@ -167,5 +171,13 @@ export class SolanaRpc {
   /** 20 largest token accounts (accounts, not wallets: pools and exchanges included). */
   getLargestAccounts(mint: string) {
     return this.call("getTokenLargestAccounts", [mint, { commitment: "confirmed" }], mint);
+  }
+  /**
+   * Account info for up to 100 addresses, jsonParsed. A token account reveals its
+   * authority (parsed.info.owner); any account reveals whether it is a program
+   * (executable) and which program owns it. Missing accounts come back null.
+   */
+  getMultipleAccounts(addresses: string[], note: string) {
+    return this.callRaw("getMultipleAccounts", [addresses, { encoding: "jsonParsed", commitment: "confirmed" }], `getMultipleAccounts(${note})`);
   }
 }
