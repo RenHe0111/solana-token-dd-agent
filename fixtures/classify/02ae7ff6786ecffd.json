@@ -1,0 +1,38 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/ClassifyMint1111111111111111111111111111111/top_holders?holders=10"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "attributes": {
+          "holders": [
+            {
+              "address": "VaultAcct111111111111111111111111111111111",
+              "label": null,
+              "amount": "400000",
+              "percentage": "40",
+              "value": "4000"
+            },
+            {
+              "address": "WalletB11111111111111111111111111111111111",
+              "label": null,
+              "amount": "250000",
+              "percentage": "25",
+              "value": "2500"
+            },
+            {
+              "address": "LockAcct1111111111111111111111111111111111",
+              "label": null,
+              "amount": "150000",
+              "percentage": "15",
+              "value": "1500"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

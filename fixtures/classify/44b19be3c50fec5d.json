@@ -1,0 +1,29 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "https://api.mainnet-beta.solana.com",
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"getMultipleAccounts\",\"params\":[[\"VaultPda11111111111111111111111111111111111\"],{\"encoding\":\"jsonParsed\",\"commitment\":\"confirmed\"}]}"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "result": {
+        "context": {
+          "slot": 99
+        },
+        "value": [
+          {
+            "owner": "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8",
+            "executable": false,
+            "lamports": 1000000,
+            "data": [
+              "",
+              "base64"
+            ],
+            "space": 0
+          }
+        ]
+      }
+    }
+  }
+}

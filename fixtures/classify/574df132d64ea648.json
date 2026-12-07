@@ -1,0 +1,59 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "https://api.mainnet-beta.solana.com",
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getMultipleAccounts\",\"params\":[[\"VaultAcct111111111111111111111111111111111\",\"WalletB11111111111111111111111111111111111\",\"LockAcct1111111111111111111111111111111111\"],{\"encoding\":\"jsonParsed\",\"commitment\":\"confirmed\"}]}"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "result": {
+        "context": {
+          "slot": 99
+        },
+        "value": [
+          {
+            "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "executable": false,
+            "data": {
+              "program": "spl-token",
+              "parsed": {
+                "type": "account",
+                "info": {
+                  "owner": "VaultPda11111111111111111111111111111111111",
+                  "mint": "ClassifyMint1111111111111111111111111111111",
+                  "tokenAmount": {
+                    "amount": "400000",
+                    "decimals": 6,
+                    "uiAmount": 0.4
+                  }
+                }
+              },
+              "space": 165
+            }
+          },
+          {
+            "owner": "11111111111111111111111111111111",
+            "executable": false,
+            "lamports": 1000000,
+            "data": [
+              "",
+              "base64"
+            ],
+            "space": 0
+          },
+          {
+            "owner": "LocpQgucEQHbqNABEYvBvwoxCPsSbG91A1QaQhQQqjn",
+            "executable": false,
+            "lamports": 1000000,
+            "data": [
+              "",
+              "base64"
+            ],
+            "space": 0
+          }
+        ]
+      }
+    }
+  }
+}
