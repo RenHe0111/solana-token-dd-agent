@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { collectAll, stepHolderTrend, stepTopHolders } from "../src/collect.js";
 import { usd } from "../src/facts.js";
-import type { Fetcher } from "../src/http.js";
+import { replayFetcher, type Fetcher } from "../src/http.js";
 import { templateMemo } from "../src/memo.js";
 import { BONK_MINT, JUP_MINT, ctxFrom, recorded, replayCtx } from "./helpers.js";
 
@@ -70,6 +70,23 @@ describe("offline replay of a live BONK run (mint input)", () => {
 describe("Analyst endpoints against their real response shapes", () => {
   it("parses live top_holders and holders_chart (ISO timestamps, string numbers)", async () => {
     const fetcher: Fetcher = async (req) => {
+      if (req.method === "POST") {
+        // Live check 2026-12-08: both JUP top holders are plain system wallets.
+        const body = JSON.parse(req.body!);
+        if (body.method === "getMultipleAccounts") {
+          const addrs: string[] = body.params[0];
+          return {
+            status: 200,
+            body: {
+              result: {
+                context: { slot: 1 },
+                value: addrs.map(() => ({ owner: "11111111111111111111111111111111", executable: false, lamports: 1000000, data: ["", "base64"], space: 0 })),
+              },
+            },
+          };
+        }
+        throw new Error(`unexpected RPC ${body.method}`);
+      }
       if (req.url.includes("/top_holders"))
         return {
           status: 200,
@@ -106,8 +123,11 @@ describe("Analyst endpoints against their real response shapes", () => {
     await stepHolderTrend(ctx, t);
     expect(ctx.sheet.get("Top holder #1")!.value).toContain("24.78%");
     expect(ctx.sheet.get("Top holder #1")!.value).toContain("1,700,000,000 tokens");
+    expect(ctx.sheet.get("Top holder #1")!.value).toContain("(wallet)");
     expect(ctx.sheet.get("Top 5 named holders' combined share")!.raw).toBeCloseTo(49.3, 1);
-    expect(ctx.sheet.flags.some((f) => f.text.startsWith("Largest single holder owns over 20%"))).toBe(true);
+    // Both live top holders are wallets, so the wallet-only sum equals the raw sum.
+    expect(ctx.sheet.get("Top 5 wallets (excluding pool vaults) combined share")!.raw).toBeCloseTo(49.3, 1);
+    expect(ctx.sheet.flags.some((f) => f.text.startsWith("Largest single wallet holds over 20%"))).toBe(true);
     // Live timestamps are ISO strings, not epoch seconds: the chart note must be a real date, not "Invalid Date".
     expect(ctx.sheet.get("Holder count, 30d ago (chart)")!.raw).toBe(829622);
     expect(ctx.sheet.get("Holder count, latest (chart)")!.raw).toBe(825107);
@@ -144,6 +164,28 @@ function riskyFetcher(): Fetcher {
             },
           },
         };
+      if (m === "getMultipleAccounts") {
+        // The whale is a token account owned by a plain wallet; the wallet is a system account.
+        const addrs: string[] = JSON.parse(req.body!).params[0];
+        return {
+          status: 200,
+          body: {
+            result: {
+              context: { slot: 44 },
+              value: addrs.map((a) =>
+                a.startsWith("Whale")
+                  ? {
+                      owner: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                      executable: false,
+                      lamports: 2039280,
+                      data: { program: "spl-token", parsed: { type: "account", info: { owner: "Wallet1111111111111111111111111111111111", mint: RISKY, tokenAmount: { amount: "850000", decimals: 6, uiAmount: 0.85 } } }, space: 165 },
+                    }
+                  : { owner: "11111111111111111111111111111111", executable: false, lamports: 1000000, data: ["", "base64"], space: 0 },
+              ),
+            },
+          },
+        };
+      }
       return {
         status: 200,
         body: { result: { context: { slot: 43 }, value: [{ uiAmountString: "600000" }, { uiAmountString: "200000" }, { uiAmountString: "50000" }] } },
@@ -202,8 +244,11 @@ describe("synthetic risky token", () => {
     expect(ctx.sheet.get("Top 10 token accounts' share (on-chain)")!.value).toBe("85.00%");
     // Dec 6 Analyst-plan steps: named top holder, holder trend, pool OHLCV and trades.
     expect(ctx.sheet.get("Top holder #1")!.value).toContain("85.00%");
+    expect(ctx.sheet.get("Top holder #1")!.value).toContain("(wallet)");
     expect(ctx.sheet.get("Top 5 named holders' combined share")!.value).toBe("85.00%");
-    expect(texts.some((t) => t.startsWith("amber:Largest single holder owns over 20%"))).toBe(true);
+    // Dec 8: the whale is a wallet, so the wallet-only sum matches and the flag is a wallet flag.
+    expect(ctx.sheet.get("Top 5 wallets (excluding pool vaults) combined share")!.value).toBe("85.00%");
+    expect(texts.some((t) => t.startsWith("amber:Largest single wallet holds over 20%"))).toBe(true);
     expect(ctx.sheet.get("Holder count, 30d ago (chart)")!.raw).toBe(200);
     expect(ctx.sheet.get("Holder count, latest (chart)")!.raw).toBe(120);
     expect(ctx.sheet.get("30d holder change")!.raw).toBe(-40);
@@ -215,5 +260,110 @@ describe("synthetic risky token", () => {
     // Not a CoinGecko coin: history and comparables are gaps, not guesses.
     expect(ctx.sheet.gaps.some((g) => g.startsWith("Price history"))).toBe(true);
     expect(ctx.sheet.gaps.some((g) => g.startsWith("Comparables"))).toBe(true);
+  });
+});
+
+/* --------------------------------------- Dec 8: vault vs wallet holders */
+
+const CLASSIFY_MINT = "ClassifyMint1111111111111111111111111111111";
+const VAULT_ACCT = "VaultAcct111111111111111111111111111111111";
+const VAULT_PDA = "VaultPda11111111111111111111111111111111111";
+const WALLET_B = "WalletB11111111111111111111111111111111111";
+const LOCK_ACCT = "LockAcct1111111111111111111111111111111111";
+const RAYDIUM_AMM_V4 = "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8";
+const JUPITER_LOCK = "LocpQgucEQHbqNABEYvBvwoxCPsSbG91A1QaQhQQqjn";
+const SYS_PROG = "11111111111111111111111111111111";
+
+/** Three holders: a Raydium pool vault (40%), a plain wallet (25%), a Jupiter Lock escrow (15%). */
+function classifyFetcher(): Fetcher {
+  return async (req) => {
+    if (req.method === "POST") {
+      const body = JSON.parse(req.body!);
+      if (body.method !== "getMultipleAccounts") throw new Error(`unexpected RPC ${body.method}`);
+      const addrs: string[] = body.params[0];
+      return {
+        status: 200,
+        body: {
+          result: {
+            context: { slot: 99 },
+            value: addrs.map((a) => {
+              if (a === VAULT_ACCT)
+                return {
+                  owner: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                  executable: false,
+                  data: { program: "spl-token", parsed: { type: "account", info: { owner: VAULT_PDA, mint: CLASSIFY_MINT, tokenAmount: { amount: "400000", decimals: 6, uiAmount: 0.4 } } }, space: 165 },
+                };
+              if (a === VAULT_PDA) return { owner: RAYDIUM_AMM_V4, executable: false, lamports: 1000000, data: ["", "base64"], space: 0 };
+              if (a === WALLET_B) return { owner: SYS_PROG, executable: false, lamports: 1000000, data: ["", "base64"], space: 0 };
+              if (a === LOCK_ACCT) return { owner: JUPITER_LOCK, executable: false, lamports: 1000000, data: ["", "base64"], space: 0 };
+              throw new Error(`unexpected account ${a}`);
+            }),
+          },
+        },
+      };
+    }
+    if (req.url.includes("/top_holders"))
+      return {
+        status: 200,
+        body: {
+          data: {
+            attributes: {
+              holders: [
+                { address: VAULT_ACCT, label: null, amount: "400000", percentage: "40", value: "4000" },
+                { address: WALLET_B, label: null, amount: "250000", percentage: "25", value: "2500" },
+                { address: LOCK_ACCT, label: null, amount: "150000", percentage: "15", value: "1500" },
+              ],
+            },
+          },
+        },
+      };
+    throw new Error(`unexpected URL ${req.url}`);
+  };
+}
+
+const CLASSIFY_TOKEN = { input: "CLASSIFY", mint: CLASSIFY_MINT, coinId: null, name: "Classify", symbol: "CLSF" };
+
+describe("vault classification (Dec 8)", () => {
+  it("excludes vaults from the wallet-only sum and flags only wallets", async () => {
+    const ctx = ctxFrom(classifyFetcher());
+    await stepTopHolders(ctx, CLASSIFY_TOKEN);
+    // Raw list is kept, with the kind labelled on each holder.
+    expect(ctx.sheet.get("Top holder #1")!.value).toContain("(vault — Raydium AMM v4)");
+    expect(ctx.sheet.get("Top holder #2")!.value).toContain("(wallet)");
+    expect(ctx.sheet.get("Top holder #3")!.value).toContain("(vault — Jupiter Lock)");
+    expect(ctx.sheet.get("Top 5 named holders' combined share")!.raw).toBeCloseTo(80, 6);
+    // Wallet-only: the 40% vault and the 15% lock escrow are out; only the 25% wallet counts.
+    expect(ctx.sheet.get("Top 5 wallets (excluding pool vaults) combined share")!.raw).toBeCloseTo(25, 6);
+    // The 40% vault does not earn a whale flag; the 25% wallet does.
+    const flags = ctx.sheet.flags.map((f) => f.text);
+    expect(flags.some((t) => t.startsWith("Largest single wallet holds over 20%"))).toBe(true);
+    expect(flags.some((t) => t.includes("Largest single holder owns"))).toBe(false);
+    expect(ctx.sheet.gaps).toEqual([]);
+  });
+
+  it("records the classification as a gap, not a guess, when the RPC fails", async () => {
+    const failing: Fetcher = async (req) => {
+      if (req.method === "POST") return { status: 429, body: { error: { code: 429, message: "Too many requests" } } };
+      if (req.url.includes("/top_holders"))
+        return { status: 200, body: { data: { attributes: { holders: [{ address: WALLET_B, label: null, amount: "250000", percentage: "25", value: "2500" }] } } } };
+      throw new Error(`unexpected URL ${req.url}`);
+    };
+    const ctx = ctxFrom(failing);
+    await stepTopHolders(ctx, CLASSIFY_TOKEN);
+    expect(ctx.sheet.get("Top 5 named holders' combined share")!.raw).toBeCloseTo(25, 6);
+    expect(ctx.sheet.get("Top 5 wallets (excluding pool vaults) combined share")).toBeUndefined();
+    expect(ctx.sheet.gaps.some((g) => g.includes("Holder classification"))).toBe(true);
+    // Fallback keeps the old raw-holder flag so the concentration is still surfaced.
+    expect(ctx.sheet.flags.some((f) => f.text.startsWith("Largest single holder owns over 20%"))).toBe(true);
+  });
+});
+
+describe("vault fixture replay (fixtures/classify)", () => {
+  it("classifies vaults and wallets from recorded keyless responses", async () => {
+    const ctx = ctxFrom(replayFetcher("fixtures/classify"));
+    await stepTopHolders(ctx, CLASSIFY_TOKEN);
+    expect(ctx.sheet.get("Top holder #1")!.value).toContain("(vault — Raydium AMM v4)");
+    expect(ctx.sheet.get("Top 5 wallets (excluding pool vaults) combined share")!.raw).toBeCloseTo(25, 6);
+    expect(ctx.sheet.gaps).toEqual([]);
   });
 });
