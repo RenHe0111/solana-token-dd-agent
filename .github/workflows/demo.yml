@@ -1,0 +1,27 @@
+name: Run demo
+
+on:
+  workflow_dispatch:
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run the agent (offline, template memo)
+        run: |
+          npx tsx src/cli/dd.ts JUP --offline --template | tee memo.txt
+          {
+            echo '## Due-diligence memo — JUP (offline replay)'
+            echo ''
+            echo '```'
+            cat memo.txt
+            echo '```'
+            echo ''
+            echo 'Replayed from `fixtures/jup` — no network, no keys.'
+          } >> "$GITHUB_STEP_SUMMARY"
