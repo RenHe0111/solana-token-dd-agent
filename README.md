@@ -33,6 +33,10 @@ Token research agents tend to make numbers up. This one cannot ship a number it 
 4. **Gaps are stated.** If an endpoint fails or rate-limits, the memo says what could not be checked. It never fills the gap.
 5. **The chain beats the aggregator.** Mint and freeze authority are read straight from the mint account and cross-checked against CoinGecko's token info. A disagreement is flagged.
 
+## Try it without a terminal
+
+Open this repo in a browser → **Actions** → **Run demo** → **Run workflow**. The JUP due-diligence memo appears on the run's summary page. No install, no API key: the run replays the recorded responses in `fixtures/jup`.
+
 ## Setup
 
 Node 20.19+.
