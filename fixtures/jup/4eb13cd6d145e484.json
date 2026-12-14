@@ -1,0 +1,132 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "https://api.mainnet-beta.solana.com",
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getMultipleAccounts\",\"params\":[[\"EXJHiMkj6NRFDfhWBMKccHNwdSpCT7tdvQeRf87yHm6T\",\"61aq585V8cR2sZBeawJFt2NPqmN7zDi1sws4KLs5xHXV\",\"6tZT9AUcQn4iHMH79YZEXSy55kDLQ4VbA3PMtfLVNsFX\",\"FVhQ3QHvXudWSdGix2sdcG47YmrmUxRhf3KCBmiKfekf\",\"6DByueU46di4eSLW19Q5dg3oCBGL4knENTtHqVxrWA3P\",\"Any5gL74oUQy9Psb3goym9STaYMau4CMrTkryS37T7iz\",\"CbU4oSFCk8SVgW23NLvb5BwctvWcZZHfxRD6HudP8gAo\",\"CPZmKkAhD2wv1Z21EUZvdH8ZeSD13geAnSfyVBwcW8XK\",\"6wsjaQTidXNqmPDw4st2yMtFmTk7yyBEox5SydFQeJe7\",\"3gd3dqgtJ4jWfBfLYTX67DALFetjc5iS72sCgRhCkW2u\"],{\"encoding\":\"jsonParsed\",\"commitment\":\"confirmed\"}]}"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "jsonrpc": "2.0",
+      "result": {
+        "context": {
+          "apiVersion": "4.5.0",
+          "slot": 481230504
+        },
+        "value": [
+          {
+            "data": [
+              "",
+              "base64"
+            ],
+            "executable": false,
+            "lamports": 4264278969,
+            "owner": "11111111111111111111111111111111",
+            "rentEpoch": 18446744073709551615,
+            "space": 0
+          },
+          {
+            "data": [
+              "",
+              "base64"
+            ],
+            "executable": false,
+            "lamports": 615749807,
+            "owner": "11111111111111111111111111111111",
+            "rentEpoch": 18446744073709551615,
+            "space": 0
+          },
+          {
+            "data": [
+              "",
+              "base64"
+            ],
+            "executable": false,
+            "lamports": 1018536793,
+            "owner": "11111111111111111111111111111111",
+            "rentEpoch": 18446744073709551615,
+            "space": 0
+          },
+          {
+            "data": [
+              "",
+              "base64"
+            ],
+            "executable": false,
+            "lamports": 276896630,
+            "owner": "11111111111111111111111111111111",
+            "rentEpoch": 18446744073709551615,
+            "space": 0
+          },
+          {
+            "data": [
+              "",
+              "base64"
+            ],
+            "executable": false,
+            "lamports": 150000000,
+            "owner": "11111111111111111111111111111111",
+            "rentEpoch": 18446744073709551615,
+            "space": 0
+          },
+          {
+            "data": [
+              "",
+              "base64"
+            ],
+            "executable": false,
+            "lamports": 1197297238,
+            "owner": "11111111111111111111111111111111",
+            "rentEpoch": 18446744073709551615,
+            "space": 0
+          },
+          {
+            "data": [
+              "",
+              "base64"
+            ],
+            "executable": false,
+            "lamports": 249024141,
+            "owner": "11111111111111111111111111111111",
+            "rentEpoch": 18446744073709551615,
+            "space": 0
+          },
+          {
+            "data": [
+              "",
+              "base64"
+            ],
+            "executable": false,
+            "lamports": 1001350482,
+            "owner": "11111111111111111111111111111111",
+            "rentEpoch": 18446744073709551615,
+            "space": 0
+          },
+          {
+            "data": [
+              "9He3BEl0h8PRCcEDzlXjd+3lzBpj8u7qAQRg75GE57ahkkMOM55UIgR52cfMEDXechH5nrSMCdcLK99b354uVrih+7Wi6jMn0QnBA85V43ft5cwaY/Lu6gEEYO+RhOe2oZJDDjOeVCJDlIRnbh1+PEOd6OBaN1VNdmfmwdNYAMUyHdAnJghDO/0BAQAAAAAAJudfawAAAACAUQEAAAAAADklLJTAVQAAl0dwEh4AAAABAAAAAAAAAAAAAAAAAAAAJoCdZwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+              "base64"
+            ],
+            "executable": false,
+            "lamports": 2951063,
+            "owner": "LocpQgucEQHbqNABEYvBvwoxCPsSbG91A1QaQhQQqjn",
+            "rentEpoch": 18446744073709551615,
+            "space": 296
+          },
+          {
+            "data": [
+              "",
+              "base64"
+            ],
+            "executable": false,
+            "lamports": 9877979821975690,
+            "owner": "11111111111111111111111111111111",
+            "rentEpoch": 18446744073709551615,
+            "space": 0
+          }
+        ]
+      },
+      "id": 1
+    }
+  }
+}
