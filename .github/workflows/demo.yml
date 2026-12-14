@@ -1,3 +1,15 @@
+# Demo — no terminal needed.
+#
+# A judge opens this repo in a browser, goes to the Actions tab,
+# picks "Run demo", clicks "Run workflow", and the due-diligence
+# memo for JUP appears on the run summary page.
+# No clone, no install, no API keys: the run replays the recorded
+# fixtures in fixtures/jup (offline mode), so it is fully
+# deterministic and never touches the network or any secret.
+#
+# Only JUP is offered: the fixtures/bonk set is incomplete
+# (missing the ticker-search response), so BONK cannot run
+# offline yet — re-record it before adding it here.
 name: Run demo
 
 on:
