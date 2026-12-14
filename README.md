@@ -108,7 +108,7 @@ _TODO: 2-4 screenshots or GIFs of a live run (terminal memo, sources section, a 
 ## Submission checklist (Superteam Earn, by 15 Dec 2026 23:59 UTC)
 
 - [ ] Public GitHub repo with this README, `.env.example`, LICENSE
-- [ ] Live run with the hackathon Analyst key (`COINGECKO_PLAN=pro`) recorded
+- [x] Live run with the hackathon Analyst key (`COINGECKO_PLAN=pro`) recorded
 - [ ] Demo video, 3 minutes max (YouTube/Loom/X), viewable by link
 - [ ] 2-4 screenshots/GIFs in this README
 - [ ] Superteam Earn submission: repo link, demo link, how CoinGecko API is used, how Solana is used
