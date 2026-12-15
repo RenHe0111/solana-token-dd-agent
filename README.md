@@ -103,14 +103,20 @@ fixtures/            recorded live responses (JUP, BONK) for offline tests
 
 ## Screenshots
 
-_TODO: 2-4 screenshots or GIFs of a live run (terminal memo, sources section, a red-flag token)._
+Offline demo run for JUP (`npx tsx src/cli/dd.ts JUP --offline --template`), recorded with the hackathon Analyst key:
+
+![Due-diligence memo overview](docs/screenshots/memo-overview.png)
+
+![Holder concentration: top-5 wallets vs pool vaults](docs/screenshots/holder-concentration.png)
+
+![Sources and verification section](docs/screenshots/sources-and-verification.png)
 
 ## Submission checklist (Superteam Earn, by 15 Dec 2026 23:59 UTC)
 
 - [ ] Public GitHub repo with this README, `.env.example`, LICENSE
 - [x] Live run with the hackathon Analyst key (`COINGECKO_PLAN=pro`) recorded
 - [ ] Demo video, 3 minutes max (YouTube/Loom/X), viewable by link
-- [ ] 2-4 screenshots/GIFs in this README
+- [x] 2-4 screenshots/GIFs in this README
 - [ ] Superteam Earn submission: repo link, demo link, how CoinGecko API is used, how Solana is used
 - [ ] No keys committed (`npm run check-secrets`)
 
